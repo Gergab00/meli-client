@@ -22,7 +22,7 @@ class UserReader {
     async obtenerInformacionDeUsuario() {
         try {
             const response = await this.client.callAPI('/users/me', 'GET');
-            return response.data;
+            return response;
         } catch (error) {
             console.error('Error al obtener información de usuario:', error);
             throw error;

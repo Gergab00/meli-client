@@ -48,7 +48,9 @@ class MercadoLibreAuthAPI {
     data.append('client_secret', this.secretKey);
     data.append('code', code);
     data.append('redirect_uri', this.redirectUri);
-    data.append('code_verifier', codeVerifier);
+    if (codeVerifier) {
+      data.append('code_verifier', codeVerifier);
+    }
 
     try {
       const response = await axios.post(TOKEN_ENDPOINT, data);

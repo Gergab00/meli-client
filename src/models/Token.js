@@ -18,9 +18,11 @@ module.exports = (mongoose) => {
   }
 
   const tokenSchema = new mongoose.Schema({
-    service: { type: String, required: true, unique: true },
-    accessToken: { type: String, required: true },
-    refreshToken: { type: String, required: true },
+    service: { type: String, required: true, unique: true, index: true },
+    accessToken: { type: String },
+    refreshToken: { type: String },
+    encryptedAccessToken: { type: String },
+    encryptedRefreshToken: { type: String },
     expiresIn: { type: Date, required: true },
     userId: { type: String, required: true },
     scope: { type: String },

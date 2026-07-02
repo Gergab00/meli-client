@@ -2,6 +2,7 @@
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
+const TokenEncryption = require('./TokenEncryption');
 
 /**
  * Clase que maneja el almacenamiento de tokens, ya sea en una base de datos o en un archivo JSON.
@@ -21,6 +22,7 @@ class TokenStore {
     this.useDatabase = process.env.USE_DATABASE === 'true';
     this.mongoURI = process.env.MONGO_URI ? true : false;
     this.tokenFilePath = path.join(__dirname, `${this.serviceName}-token.json`);
+    this.tokenEncryption = new TokenEncryption();
   }
 
   /**
@@ -29,10 +31,15 @@ class TokenStore {
    * @returns {object} - Datos del token almacenado.
    */
   async storeToken(tokenData) {
+    const accessToken = tokenData.access_token;
+    const refreshToken = tokenData.refresh_token;
+
     const tokenToSave = {
       service: this.serviceName,
-      accessToken: tokenData.access_token,
-      refreshToken: tokenData.refresh_token,
+      accessToken,
+      refreshToken,
+      encryptedAccessToken: this.tokenEncryption.encrypt(accessToken),
+      encryptedRefreshToken: this.tokenEncryption.encrypt(refreshToken),
       expiresIn: Date.now() + tokenData.expires_in * 1000,  // Almacena el tiempo exacto de expiración
       userId: tokenData.user_id,
       scope: tokenData.scope,
@@ -61,12 +68,12 @@ class TokenStore {
 
     if (this.useDatabase && this.mongoURI) {
       try {
-        tokenDoc = await this.TokenModel.findOne({ service: this.serviceName });
+        tokenDoc = await this.TokenModel.findOne({ service: this.serviceName }).lean();
       } catch (error) {
         console.error('Error al recuperar el token de la base de datos:', error.message);
         if (fs.existsSync(this.tokenFilePath)) {
           tokenDoc = JSON.parse(fs.readFileSync(this.tokenFilePath, 'utf8'));
-          return tokenDoc;
+          return this.normalizeToken(tokenDoc);
         }
       }
     } else if (fs.existsSync(this.tokenFilePath)) {
@@ -75,7 +82,29 @@ class TokenStore {
 
     if (!tokenDoc) return false;
 
-    return tokenDoc;
+    return this.normalizeToken(tokenDoc);
+  }
+
+  normalizeToken(tokenDoc) {
+    if (!tokenDoc) {
+      return false;
+    }
+
+    const normalized = {
+      ...tokenDoc,
+      accessToken: tokenDoc.accessToken,
+      refreshToken: tokenDoc.refreshToken,
+    };
+
+    if (!normalized.accessToken && tokenDoc.encryptedAccessToken) {
+      normalized.accessToken = this.tokenEncryption.decrypt(tokenDoc.encryptedAccessToken);
+    }
+
+    if (!normalized.refreshToken && tokenDoc.encryptedRefreshToken) {
+      normalized.refreshToken = this.tokenEncryption.decrypt(tokenDoc.encryptedRefreshToken);
+    }
+
+    return normalized;
   }
 
   /**
@@ -83,9 +112,10 @@ class TokenStore {
    * @param {object} tokenData - Datos del token a verificar.
    * @returns {boolean} - True si el token está expirado, de lo contrario, false.
    */
-  isTokenExpired(tokenData) {
+  isTokenExpired(tokenData, safetyWindowSeconds = 60) {
     const expirationDate = tokenData.expiresIn;
-    const isExpired = Date.now() > expirationDate;
+    const threshold = Date.now() + safetyWindowSeconds * 1000;
+    const isExpired = threshold > expirationDate;
     return isExpired;
   }
 }

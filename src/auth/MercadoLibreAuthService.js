@@ -25,7 +25,13 @@ class MercadoLibreAuthService {
         let jsonTokenData = await this.tokenStore.getTokenData();
 
         if (!jsonTokenData) {
-            const accessToken = await this.mercadoLibreAuthAPI.getAccessToken(process.env.AUTHORIZATION_CODE);
+            const authorizationCode = process.env.AUTHORIZATION_CODE;
+            if (!authorizationCode) {
+                const authorizationUrl = this.mercadoLibreAuthAPI.getAuthorizationUrl();
+                throw new Error(`No hay token inicial. Define AUTHORIZATION_CODE o autoriza la app en: ${authorizationUrl}`);
+            }
+
+            const accessToken = await this.mercadoLibreAuthAPI.getAccessToken(authorizationCode);
             jsonTokenData = await this.tokenStore.storeToken(accessToken);
         } else if (this.tokenStore.isTokenExpired(jsonTokenData)) {
             const accessToken = await this.mercadoLibreAuthAPI.refreshToken(jsonTokenData.refreshToken);
