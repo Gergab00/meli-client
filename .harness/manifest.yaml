@@ -1,0 +1,19 @@
+harness:
+  creator: "harness-creator-es-plus"
+  version: 0.13.0
+  files:
+    - AGENTS.md
+    - feature_list.json
+    - progress.md
+    - init.sh
+    - init.ps1
+    - "session-handoff.md"
+    - "scripts/filter-features.mjs"
+    - "sonar-project.properties"
+    - ".github/scripts/run-sonar-scanner.mjs"
+    - .vscode/mcp.json
+  extensions:
+    scaffold: true
+    openspecSkills: true
+    sonarqube: true
+  generatedAt: "2026-06-30"
